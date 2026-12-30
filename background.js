@@ -293,7 +293,8 @@ function handleRunningRules(tab) {
             run: "foreground",
             rule_id: key,
             timeout: timeoutVal,
-            beepEnabled: reloadSound
+            beepEnabled: reloadSound,
+            skipOnActivity: runningRules[key].fg_skip_on_activity === true
           };
           return responseMsg;
         }
@@ -362,7 +363,8 @@ function handleInitializeMsg(tab) {
           run: "foreground",
           rule_id: (key + tab_domain + tab_cookieStoreId),
           timeout: timeoutVal,
-          beepEnabled: reloadSound
+          beepEnabled: reloadSound,
+          skipOnActivity: aliveRules[key].fg_skip_on_activity === true
         };
         // Add aliveRules(key) to RunningRules(Key)
         runningRules[key + tab_domain + tab_cookieStoreId] = JSON.parse(JSON.stringify(aliveRules[key]));
@@ -527,6 +529,7 @@ function handleAddRule(tabs) {
     fg_trigger_uri: "",
     fg_interval: "",
     fg_reload_sound: true,
+    fg_skip_on_activity: false,
     notif_bgrequest: false,
     notif_bgexit: true,
     notif_fgreload: false,
