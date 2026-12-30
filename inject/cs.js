@@ -5,6 +5,53 @@
 var aliveDiv;
 var aliveDivInfo;
 var idTimer;
+var fgRule = null;// Running foreground rule
+var lastActivity = 0;
+var lastPointerPos = "";
+const ACTIVITY_QUIET_MS = 60000;// Reload is deferred if the user was active this recently
+const ACTIVITY_EVENTS = ["keydown", "pointerdown", "pointermove", "wheel", "touchstart", "input"];
+
+/**
+ * Records when the user last interacted with the page.
+ * Script-generated events are ignored.
+ *
+ * @param {Event} event - DOM event.
+ */
+function handleUserActivity(event) {
+	if (!event.isTrusted) { return; }
+	// A click on the countdown circle means snooze, not page activity
+	if (event.target === aliveDivInfo || (aliveDiv && event.target instanceof Node && aliveDiv.contains(event.target))) { return; }
+	// Browsers can report a pointermove while the pointer has not moved
+	if (event.type === "pointermove") {
+		var pos = event.screenX + "," + event.screenY;
+		if (pos === lastPointerPos) { return; }
+		lastPointerPos = pos;
+	}
+	lastActivity = Date.now();
+}
+
+/**
+ * Attaches or removes the activity listeners, so they are only attached
+ * while a foreground rule with the option on is running.
+ * Capture phase, so pages that stop event propagation are still detected.
+ *
+ * @param {boolean} enabled - Whether the running rule defers on activity.
+ */
+function setActivityTracking(enabled) {
+	lastActivity = 0;
+	lastPointerPos = "";
+	ACTIVITY_EVENTS.forEach(function (type) {
+		if (enabled) { window.addEventListener(type, handleUserActivity, { capture: true, passive: true }); }
+		else { window.removeEventListener(type, handleUserActivity, { capture: true }); }
+	});
+}
+
+/**
+ * @returns {number} Milliseconds left of the quiet period, 0 or less if the user is idle.
+ */
+function quietTimeLeft() {
+	return lastActivity ? lastActivity + ACTIVITY_QUIET_MS - Date.now() : 0;
+}
 
 /**
  * Starts a countdown timer for page reload to keep the session alive.
@@ -32,7 +79,7 @@ startCountdown = function updateCounter(rule) {
 				if (seconds < 10) {
 					aliveDiv.style.backgroundColor = "#ac0800";
 					aliveDiv.style.color = "#ffffff";
-					if (reloadBeep && seconds === 9) {
+					if (reloadBeep && seconds === 9 && quietTimeLeft() <= seconds * 1000) {
 						document.getElementById("sound_element").play();
 					}
 				}
@@ -55,7 +102,13 @@ startCountdown = function updateCounter(rule) {
 		}
 		seconds -= 1;
 	} else {
-		if (aliveDiv.style.display !== "none") {
+		var quietLeft = quietTimeLeft();
+		if (quietLeft > 0) {// User is active: defer, keeping at least the 30 s warning
+			aliveDiv.style.display = "none";
+			aliveDivInfo.style.display = "none";
+			updateCounter({ rule_id: id, timeout: Math.max(30, Math.ceil(quietLeft / 1000)), beepEnabled: reloadBeep });
+		}
+		else if (aliveDiv.style.display !== "none") {
 			//Reload Page and Message background script
 			browser.runtime.sendMessage({ event: "Reload", rule_id: id }, function (resp) {
 				window.onbeforeunload = null;//To Cancel any function call  which prevents leaving the page without first saving the data
@@ -127,7 +180,8 @@ function initAliveElements() {
 		aliveDiv.style.display = "none";
 		aliveDivInfo.style.display = "none";
 		clearTimeout(idTimer);
-		startCountdown({ timeout: 60 });
+		// Restart with the running rule's id/options, not just a bare timeout.
+		startCountdown(Object.assign({}, fgRule, { timeout: 60 }));
 	});
 	document.body.appendChild(aliveDiv);
 	//Snooze info mouse hover display Element
@@ -156,6 +210,7 @@ function initAliveElements() {
  * @param {string} [message.rule_id] - Rule ID of the rule.
  * @param {number} [message.timeout] - Timeout duration in seconds.
  * @param {boolean} [message.beepEnabled] - Whether to play a beep sound (foreground only).
+ * @param {boolean} [message.skipOnActivity] - Whether recent user activity defers the reload (foreground only).
  * @param {string} [message.loopUri] - URL for AJAX request (background only).
  * @param {boolean} [message.headRequestOnly] - Whether to use HEAD request (background only).
  * @param {string} [message.response] - Response message from the background script.
@@ -168,15 +223,21 @@ function handleResponse(message) {
 		initAliveElements();
 		intTimeout = parseInt(message.timeout, 10);// Timeout in Seconds
 		if (typeof idTimer !== "undefined") { clearTimeout(idTimer);/* Clear any Running Timer to prevent overlapping*/ }
-		startCountdown({ rule_id: message.rule_id, timeout: intTimeout, beepEnabled: message.beepEnabled });
+		fgRule = { rule_id: message.rule_id, timeout: intTimeout, beepEnabled: message.beepEnabled };
+		setActivityTracking(message.skipOnActivity === true);
+		startCountdown(fgRule);
 	}
 	if (message.run == "background") {
+		fgRule = null;
+		setActivityTracking(false);
 		intTimeout = parseInt(message.timeout, 10);
 		if (typeof idTimer !== "undefined") { clearTimeout(idTimer);/* Clear any Running Timer to prevent overlapping*/ }
 		scheduleRule({ rule_id: message.rule_id, timeout: intTimeout, loopUri: message.loopUri, headRequestOnly: message.headRequestOnly });
 	}
 	if (message.run == "cancel") {
 		//Cancel Running Rule
+		fgRule = null;
+		setActivityTracking(false);
 		if (aliveDiv && aliveDivInfo) { // Check if elements are defined
 			aliveDiv.style.display = "none";
 			aliveDivInfo.style.display = "none";

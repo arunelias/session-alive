@@ -27,6 +27,7 @@ const bgHeadOnlyInput = document.getElementById("bg_head_only");
 const fgTriggerUriInput = document.getElementById("fg_trigger_uri");
 const fgIntervalInput = document.getElementById("fg_interval");
 const fgReloadSoundInput = document.getElementById("fg_reload_sound");
+const fgSkipOnActivityInput = document.getElementById("fg_skip_on_activity");
 
 const notifBgrequestInput = document.getElementById("notif_bgrequest");
 const notifBgexitInput = document.getElementById("notif_bgexit");
@@ -226,6 +227,7 @@ document.getElementById('addNewRuleButton').addEventListener('click', function (
     ruleIdInput.value = "sa" + (new Date()).getTime();
     loopExit200Input.checked = true;
     fgReloadSoundInput.checked = true;
+    fgSkipOnActivityInput.checked = false;
     notifBgexitInput.checked = true;
     notifFgexitInput.checked = true;
     triggerUriInput.setAttribute("required", "required");
@@ -301,6 +303,7 @@ function storeSettings() {
         fg_trigger_uri: fgTriggerUriInput.value,
         fg_interval: fg_interval_value,
         fg_reload_sound: fgReloadSoundInput.checked,
+        fg_skip_on_activity: fgSkipOnActivityInput.checked,
         notif_bgrequest: notifBgrequestInput.checked,
         notif_bgexit: notifBgexitInput.checked,
         notif_fgreload: notifFgreloadInput.checked,
@@ -334,6 +337,8 @@ function updateEditor(aliveSettings) {
             fgTriggerUriInput.value = aliveSettings[key].fg_trigger_uri;
             fgIntervalInput.value = aliveSettings[key].fg_interval;
             fgReloadSoundInput.checked = aliveSettings[key].fg_reload_sound;
+            // Rules saved before this option existed have no fg_skip_on_activity.
+            fgSkipOnActivityInput.checked = aliveSettings[key].fg_skip_on_activity === true;
 
             notifBgrequestInput.checked = aliveSettings[key].notif_bgrequest;
             notifBgexitInput.checked = aliveSettings[key].notif_bgexit;
