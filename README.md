@@ -104,6 +104,9 @@ The following options are available in the Foreground Request Options:
 - **Foreground Auto-Reload Interval (in minutes):** 
   The page will auto-reload after the set _Request Interval_ time. The minimum _Request Interval_ is 1 minute, and only whole numbers can be set here.
 
+- **Postpone reload while I am using the page:** (off by default)
+  The reload keeps its schedule, but is deferred while there was keyboard, mouse or touch activity on the page in the last minute.
+
 - **Play beep sound before reloading page:** 
   Play a short beep sound 10 seconds before a page reloads automatically. The sound can be tested using the _Test_ button.
 
